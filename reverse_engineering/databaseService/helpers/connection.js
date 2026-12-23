@@ -1,4 +1,6 @@
 const sql = require('mssql');
+const { UsernamePasswordCredential } = require('@azure/identity');
+const { hckFetchAzureCoreHttpClient } = require('@hackolade/fetch');
 const { logAuthTokenInfo, logConnectionHostAndUsername } = require('../../helpers/logInfo');
 const { getMfaAccessToken } = require('../../helpers/mfaAccessToken');
 
@@ -105,12 +107,16 @@ class AzureActiveDirectoryUsernamePasswordConnection extends Connection {
 				enableArithAbort: true,
 			},
 			authentication: {
-				type: 'azure-active-directory-password',
+				// The driver's 'azure-active-directory-password' type doesn't accept an HTTP client
+				type: 'token-credential',
 				options: {
-					userName: this.connectionInfo.userName,
-					password: this.connectionInfo.userPassword,
-					tenantId: this.tenantId,
-					clientId: this.clientId,
+					credential: new UsernamePasswordCredential(
+						this.tenantId,
+						this.clientId,
+						this.connectionInfo.userName,
+						this.connectionInfo.userPassword,
+						{ httpClient: hckFetchAzureCoreHttpClient() },
+					),
 				},
 			},
 		});
